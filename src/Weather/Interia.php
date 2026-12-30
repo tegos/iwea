@@ -43,69 +43,68 @@ class Interia implements ISiteHelper
             . "prognoza-dlugoterminowa-{$cityName},cId,{$cidPl}";
     }
 
-    public function addWeatherData(): void
+    public function addWeatherData(): int
     {
-        try {
-            $html = $this->client->get($this->url)->getBody()->getContents();
+        $html = $this->client->get($this->url)->getBody()->getContents();
 
-            $crawler = new Crawler($html);
-            $this->assertRequestedCity($crawler);
+        $crawler = new Crawler($html);
+        $this->assertRequestedCity($crawler);
 
-            $list = $crawler->filter('.weather-forecast-longterm-list');
-            if ($list->count() === 0) {
-                error_log('Interia: .weather-forecast-longterm-list not found');
-                return;
+        $list = $crawler->filter('.weather-forecast-longterm-list');
+        if ($list->count() === 0) {
+            throw new \RuntimeException('.weather-forecast-longterm-list not found');
+        }
+
+        $stored = $list->filter('.weather-forecast-longterm-list-entry')->each(function (Crawler $li): int {
+            $dateNode = $li->filter('.weather-forecast-longterm-list-entry-hour .date');
+            $dayNode  = $li->filter('.weather-forecast-longterm-list-entry-hour .day');
+
+            if ($dateNode->count() === 0 || $dayNode->count() === 0) {
+                return 0;
             }
 
-            $list->filter('.weather-forecast-longterm-list-entry')->each(function (Crawler $li): void {
-                $dateNode = $li->filter('.weather-forecast-longterm-list-entry-hour .date');
-                $dayNode  = $li->filter('.weather-forecast-longterm-list-entry-hour .day');
+            $date = trim($dateNode->text());   // e.g. "14.06"
+            $day  = trim($dayNode->text());    // e.g. "Wtorek"
 
-                if ($dateNode->count() === 0 || $dayNode->count() === 0) {
-                    return;
-                }
+            $dateW = Locale::indexOfPolishDay($day);
 
-                $date = trim($dateNode->text());   // e.g. "14.06"
-                $day  = trim($dayNode->text());    // e.g. "Wtorek"
+            $date .= '.' . date('Y');
 
-                $dateW = Locale::indexOfPolishDay($day);
+            $dateTime   = \DateTime::createFromFormat('d.m.Y', $date);
+            if ($dateTime === false) {
+                return 0;
+            }
 
-                $date .= '.' . date('Y');
+            $curDateW = (int) $dateTime->format('w');
 
-                $dateTime   = \DateTime::createFromFormat('d.m.Y', $date);
-                if ($dateTime === false) {
-                    return;
-                }
+            // Resolve year-boundary ambiguity: if the day-of-week from the
+            // Polish name doesn't match what the parsed date gives, shift +1 year.
+            if ($dateW !== -1 && $dateW !== $curDateW) {
+                $dateTime->modify('+1 year');
+            }
 
-                $curDateW = (int) $dateTime->format('w');
+            $maxNode = $li->filter('.weather-forecast-longterm-list-entry-forecast-temp');
+            $minNode = $li->filter('.weather-forecast-longterm-list-entry-forecast-lowtemp');
 
-                // Resolve year-boundary ambiguity: if the day-of-week from the
-                // Polish name doesn't match what the parsed date gives, shift +1 year.
-                if ($dateW !== -1 && $dateW !== $curDateW) {
-                    $dateTime->modify('+1 year');
-                }
+            if ($maxNode->count() === 0 || $minNode->count() === 0) {
+                return 0;
+            }
 
-                $maxNode = $li->filter('.weather-forecast-longterm-list-entry-forecast-temp');
-                $minNode = $li->filter('.weather-forecast-longterm-list-entry-forecast-lowtemp');
+            $max = trim($maxNode->text());
+            $min = trim($minNode->text());
 
-                if ($maxNode->count() === 0 || $minNode->count() === 0) {
-                    return;
-                }
+            $this->model->addWeatherRecord([
+                'site_id'  => $this->siteId,
+                'city_id'  => $this->cityId,
+                'date'     => $dateTime->format('Y-m-d'),
+                'min_temp' => (int) trim($min, '°C'),
+                'max_temp' => (int) trim($max, '°C'),
+            ]);
 
-                $max = trim($maxNode->text());
-                $min = trim($minNode->text());
+            return 1;
+        });
 
-                $this->model->addWeatherRecord([
-                    'site_id'  => $this->siteId,
-                    'city_id'  => $this->cityId,
-                    'date'     => $dateTime->format('Y-m-d'),
-                    'min_temp' => (int) trim($min, '°C'),
-                    'max_temp' => (int) trim($max, '°C'),
-                ]);
-            });
-        } catch (\Throwable $e) {
-            error_log('Interia: ' . $e->getMessage());
-        }
+        return array_sum($stored);
     }
 
     /**

@@ -106,6 +106,8 @@ Fetches fresh forecasts from all active sources and stores them in the database.
 0 6 * * * /usr/bin/php /var/www/html/cron.php >> /var/log/iwea-cron.log 2>&1
 ```
 
+Every source and city that gave no forecast is an `ERROR` line in `data/logs/<date>.log` and on stderr. The exit code is 1 when no source gave a forecast at all.
+
 ---
 
 ## Project History

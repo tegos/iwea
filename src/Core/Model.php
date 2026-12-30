@@ -301,6 +301,10 @@ class Model
         $data     = $this->query($sql, [$cityId, $cityId, $siteId, $siteId, $startDate->format('Y-m-d'), $endDate->format('Y-m-d')]);
         $cityName = $this->getCityName($cityId);
         $sites    = $this->getSites();
+        $updated  = $this->query(
+            "SELECT UNIX_TIMESTAMP(MAX(date_write)) AS updated_at FROM weather WHERE city_id = ? AND site_id = ?",
+            [$cityId, $siteId]
+        )[0]['updated_at'] ?? null;
 
         $categories = [];
         foreach ($data as $value) {
@@ -342,6 +346,7 @@ class Model
             'city_name'  => $cityName,
             'series'     => $series,
             'forecasts'  => $forecasts,
+            'updated_at' => $updated === null ? null : (int) $updated,
         ];
     }
 

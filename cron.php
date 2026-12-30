@@ -4,6 +4,7 @@ use Dotenv\Dotenv;
 use Iwea\Core\{Model, SyncState};
 use Iwea\Logger\Logger;
 use Iwea\Weather\{
+    ForecastSync,
     OpenWeatherMap,
     AerisWeather,
     WorldWeatherOnline,
@@ -38,32 +39,31 @@ $sourceMap = [
     'Interia'          => Interia::class,
 ];
 
+$synced = [];
+
 SyncState::setRunState('run');
 try {
     $cities = $model->getCities();
     $sites  = $model->getSites();
 
-    foreach ($sites as $site) {
-        $siteName = $site['name'];
-        if (!isset($sourceMap[$siteName])) {
-            $logger->i($tag, "Skip unknown site: {$siteName}");
-            continue;
-        }
-
-        $logger->i($tag, "Site: {$siteName}");
-        $siteClass = new $sourceMap[$siteName]();
-
-        foreach ($cities as $city) {
-            $siteClass->buildQuery($city);
-            $siteClass->setSiteId((int)$site['id']);
-            $siteClass->setCityId((int)$city['id']);
-            $siteClass->addWeatherData();
+    foreach ($sites as $i => $site) {
+        if (!isset($sourceMap[$site['name']])) {
+            $logger->i($tag, "Skip unknown site: {$site['name']}");
+            unset($sites[$i]);
         }
     }
+
+    $synced = (new ForecastSync($logger))->run($sites, $cities, fn(string $name) => new $sourceMap[$name]());
 } catch (\Throwable $e) {
     $logger->e($tag, $e->getMessage());
+    error_log($e->getMessage());
 } finally {
     SyncState::setRunState('');
 }
 
 $logger->i($tag, 'Час виконання: ' . round(microtime(true) - $start, 4) . ' с.');
+
+if ($synced === []) {
+    $logger->e($tag, 'No source gave a forecast');
+    exit(1);
+}

@@ -40,51 +40,47 @@ class SinoptikUa implements ISiteHelper
         $this->url = 'https://ua.sinoptik.ua/' . "погода-{$this->cityName}/10-днів";
     }
 
-    public function addWeatherData(): void
+    public function addWeatherData(): int
     {
-        try {
-            $html = $this->client->get($this->url)->getBody()->getContents();
+        $html = $this->client->get($this->url)->getBody()->getContents();
 
-            if (!preg_match('/<script[^>]*id="preloaded-state"[^>]*>(.*?)<\/script>/s', $html, $m)) {
-                error_log('SinoptikUa: preloaded-state script block not found');
-                return;
-            }
-
-            $data = json_decode($m[1], true);
-            if (!isset($data['weather']['data']['forecast']) || !is_array($data['weather']['data']['forecast'])) {
-                error_log('SinoptikUa: forecast data not found in preloaded-state JSON');
-                return;
-            }
-
-            $title = $data['weather']['data']['location']['title'] ?? '';
-            if (mb_strtolower($title) !== $this->cityName) {
-                throw new \RuntimeException("asked for {$this->cityName}, got the page of another city: {$title}");
-            }
-
-            $forecast = $data['weather']['data']['forecast'];
-            $count    = 0;
-
-            foreach ($forecast as $day) {
-                if ($count >= 7) {
-                    break;
-                }
-
-                if (!isset($day['date'], $day['temperature']['max'], $day['temperature']['min'])) {
-                    continue;
-                }
-
-                $this->model->addWeatherRecord([
-                    'site_id'  => $this->siteId,
-                    'city_id'  => $this->cityId,
-                    'date'     => $day['date'],
-                    'min_temp' => (int) $day['temperature']['min'],
-                    'max_temp' => (int) $day['temperature']['max'],
-                ]);
-
-                $count++;
-            }
-        } catch (\Throwable $e) {
-            error_log('SinoptikUa: ' . $e->getMessage());
+        if (!preg_match('/<script[^>]*id="preloaded-state"[^>]*>(.*?)<\/script>/s', $html, $m)) {
+            throw new \RuntimeException('preloaded-state script block not found');
         }
+
+        $data = json_decode($m[1], true);
+        if (!isset($data['weather']['data']['forecast']) || !is_array($data['weather']['data']['forecast'])) {
+            throw new \RuntimeException('forecast data not found in preloaded-state JSON');
+        }
+
+        $title = $data['weather']['data']['location']['title'] ?? '';
+        if (mb_strtolower($title) !== $this->cityName) {
+            throw new \RuntimeException("asked for {$this->cityName}, got the page of another city: {$title}");
+        }
+
+        $forecast = $data['weather']['data']['forecast'];
+        $count    = 0;
+
+        foreach ($forecast as $day) {
+            if ($count >= 7) {
+                break;
+            }
+
+            if (!isset($day['date'], $day['temperature']['max'], $day['temperature']['min'])) {
+                continue;
+            }
+
+            $this->model->addWeatherRecord([
+                'site_id'  => $this->siteId,
+                'city_id'  => $this->cityId,
+                'date'     => $day['date'],
+                'min_temp' => (int) $day['temperature']['min'],
+                'max_temp' => (int) $day['temperature']['max'],
+            ]);
+
+            $count++;
+        }
+
+        return $count;
     }
 }

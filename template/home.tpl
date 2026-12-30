@@ -24,6 +24,9 @@
 </div>
 <div class="forecast-table">
     <div class="container">
+        <?php if ($stale !== ''): ?>
+        <div class="alert alert-danger"><?= htmlspecialchars($stale) ?></div>
+        <?php endif; ?>
         <div class="forecast-container">
             <div class="today forecast">
                 <div class="forecast-header">

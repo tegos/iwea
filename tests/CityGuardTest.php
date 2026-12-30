@@ -2,7 +2,7 @@
 
 namespace Iwea\Tests;
 
-use Iwea\Weather\{Interia, Meteoprog, SinoptikUa};
+use Iwea\Weather\{Interia, ISiteHelper, Meteoprog, SinoptikUa};
 
 /**
  * A page of another city must never be stored as the forecast of the city asked for.
@@ -28,17 +28,14 @@ class CityGuardTest extends AdapterTestCase
     {
         // Interia finds the city by id and ignores the name: 63090 is Mainvilliers, France.
         $city = ['cid_pl' => 63090] + self::ODESA;
-        $this->collect(new Interia($this->client($this->fixture('interia-mainvilliers-2026-12-30.html')), $this->model()), $city);
-
-        $this->assertSame([], $this->rows);
+        $this->assertRejected(new Interia($this->client($this->fixture('interia-mainvilliers-2026-12-30.html')), $this->model()), $city);
     }
 
     public function testMeteoprogStoresOnlyTheRequestedCity(): void
     {
         $page = $this->fixture('meteoprog-kyiv-2026-12-30.html');
 
-        $this->collect(new Meteoprog($this->client($page), $this->model()), self::ODESA);
-        $this->assertSame([], $this->rows);
+        $this->assertRejected(new Meteoprog($this->client($page), $this->model()), self::ODESA);
 
         $this->collect(new Meteoprog($this->client($page), $this->model()), self::KYIV);
         $this->assertCount(7, $this->rows);
@@ -48,16 +45,26 @@ class CityGuardTest extends AdapterTestCase
     {
         $page = $this->fixture('sinoptik-kyiv-2026-12-30.html');
 
-        $this->collect(new SinoptikUa($this->client($page), $this->model()), self::ODESA);
-        $this->assertSame([], $this->rows);
+        $this->assertRejected(new SinoptikUa($this->client($page), $this->model()), self::ODESA);
 
         $this->collect(new SinoptikUa($this->client($page), $this->model()), self::KYIV);
         $this->assertCount(7, $this->rows);
     }
 
-    private function collect(Interia|Meteoprog|SinoptikUa $source, array $city): void
+    private function collect(ISiteHelper $source, array $city): void
     {
         $source->buildQuery($city);
         $source->addWeatherData();
+    }
+
+    private function assertRejected(ISiteHelper $source, array $city): void
+    {
+        try {
+            $this->collect($source, $city);
+            $this->fail('The page of another city was accepted');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('got the page of another city', $e->getMessage());
+        }
+        $this->assertSame([], $this->rows);
     }
 }

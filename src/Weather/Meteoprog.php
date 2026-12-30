@@ -47,24 +47,23 @@ class Meteoprog implements ISiteHelper
         $this->url = 'https://www.meteoprog.com/ua/weather/' . $city['name_tr'] . '/';
     }
 
-    public function addWeatherData(): void
+    public function addWeatherData(): int
     {
-        try {
-            $html = $this->client->get($this->url)->getBody()->getContents();
-            $this->assertRequestedCity($html);
+        $html = $this->client->get($this->url)->getBody()->getContents();
+        $this->assertRequestedCity($html);
 
-            foreach (self::parseForecast($html, Locale::today()) as $day) {
-                $this->model->addWeatherRecord([
-                    'site_id'  => $this->siteId,
-                    'city_id'  => $this->cityId,
-                    'date'     => $day['date'],
-                    'min_temp' => $day['min'],
-                    'max_temp' => $day['max'],
-                ]);
-            }
-        } catch (\Throwable $e) {
-            error_log('Meteoprog: ' . $e->getMessage());
+        $days = self::parseForecast($html, Locale::today());
+        foreach ($days as $day) {
+            $this->model->addWeatherRecord([
+                'site_id'  => $this->siteId,
+                'city_id'  => $this->cityId,
+                'date'     => $day['date'],
+                'min_temp' => $day['min'],
+                'max_temp' => $day['max'],
+            ]);
         }
+
+        return count($days);
     }
 
     private function assertRequestedCity(string $html): void
