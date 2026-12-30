@@ -11,16 +11,17 @@ class Interia implements ISiteHelper
     private Client $client;
     private Model $model;
     private string $url = '';
+    private string $slug = '';
     private int $siteId = 0;
     private int $cityId = 0;
 
-    public function __construct()
+    public function __construct(?Client $client = null, ?Model $model = null)
     {
-        $this->client = new Client([
+        $this->client = $client ?? new Client([
             'timeout' => 15,
             'headers' => ['User-Agent' => 'Mozilla/5.0 (compatible; iWea/2.0)'],
         ]);
-        $this->model = new Model();
+        $this->model = $model ?? new Model();
     }
 
     public function setSiteId(int $id): void
@@ -37,6 +38,7 @@ class Interia implements ISiteHelper
     {
         $cityName = $city['name_pl'];
         $cidPl    = $city['cid_pl'];
+        $this->slug = $cityName;
         $this->url = 'https://pogoda.interia.pl/'
             . "prognoza-dlugoterminowa-{$cityName},cId,{$cidPl}";
     }
@@ -47,6 +49,7 @@ class Interia implements ISiteHelper
             $html = $this->client->get($this->url)->getBody()->getContents();
 
             $crawler = new Crawler($html);
+            $this->assertRequestedCity($crawler);
 
             $list = $crawler->filter('.weather-forecast-longterm-list');
             if ($list->count() === 0) {
@@ -105,4 +108,17 @@ class Interia implements ISiteHelper
         }
     }
 
+    /**
+     * Interia finds the city by the id in the URL and ignores the name, so a wrong
+     * id gives a valid page of another city. The canonical link has the real name.
+     */
+    private function assertRequestedCity(Crawler $page): void
+    {
+        $canonical = $page->filter('link[rel="canonical"]');
+        $url       = $canonical->count() > 0 ? (string) $canonical->attr('href') : '';
+
+        if (!str_contains($url, "/prognoza-dlugoterminowa-{$this->slug},cId,")) {
+            throw new \RuntimeException("asked for {$this->slug}, got the page of another city: {$url}");
+        }
+    }
 }

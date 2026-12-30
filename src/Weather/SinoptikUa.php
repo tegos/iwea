@@ -10,17 +10,18 @@ class SinoptikUa implements ISiteHelper
     private Client $client;
     private Model $model;
     private string $url = '';
+    private string $cityName = '';
     private int $siteId = 0;
     private int $cityId = 0;
     private int $days = 8;
 
-    public function __construct()
+    public function __construct(?Client $client = null, ?Model $model = null)
     {
-        $this->client = new Client([
+        $this->client = $client ?? new Client([
             'timeout' => 15,
             'headers' => ['User-Agent' => 'Mozilla/5.0 (compatible; iWea/2.0)'],
         ]);
-        $this->model = new Model();
+        $this->model = $model ?? new Model();
     }
 
     public function setSiteId(int $id): void
@@ -35,8 +36,8 @@ class SinoptikUa implements ISiteHelper
 
     public function buildQuery(array $city): void
     {
-        $cityName = $city['name_sinoptik'];
-        $this->url = 'https://ua.sinoptik.ua/' . "погода-{$cityName}/10-днів";
+        $this->cityName = $city['name_sinoptik'];
+        $this->url = 'https://ua.sinoptik.ua/' . "погода-{$this->cityName}/10-днів";
     }
 
     public function addWeatherData(): void
@@ -53,6 +54,11 @@ class SinoptikUa implements ISiteHelper
             if (!isset($data['weather']['data']['forecast']) || !is_array($data['weather']['data']['forecast'])) {
                 error_log('SinoptikUa: forecast data not found in preloaded-state JSON');
                 return;
+            }
+
+            $title = $data['weather']['data']['location']['title'] ?? '';
+            if (mb_strtolower($title) !== $this->cityName) {
+                throw new \RuntimeException("asked for {$this->cityName}, got the page of another city: {$title}");
             }
 
             $forecast = $data['weather']['data']['forecast'];

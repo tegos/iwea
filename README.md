@@ -57,6 +57,12 @@ docker compose up -d
 
 The `db` service auto-imports `docker/mysql/schema.sql` on first run.
 
+A database created earlier needs the files from `docker/mysql/migrations/` newer than it, applied by hand:
+
+```bash
+docker compose exec -T db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < docker/mysql/migrations/2026-12-30-interia-city-ids.sql
+```
+
 ---
 
 ## Quick Start (Manual)
