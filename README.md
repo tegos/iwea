@@ -57,6 +57,12 @@ docker compose up -d
 
 The `db` service auto-imports `docker/mysql/schema.sql` on first run.
 
+A database created earlier needs the files from `docker/mysql/migrations/` newer than it, applied by hand:
+
+```bash
+docker compose exec -T db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < docker/mysql/migrations/2026-12-30-interia-city-ids.sql
+```
+
 ---
 
 ## Quick Start (Manual)
@@ -99,6 +105,8 @@ Fetches fresh forecasts from all active sources and stores them in the database.
 ```cron
 0 6 * * * /usr/bin/php /var/www/html/cron.php >> /var/log/iwea-cron.log 2>&1
 ```
+
+Every source and city that gave no forecast is an `ERROR` line in `data/logs/<date>.log` and on stderr. The exit code is 1 when no source gave a forecast at all.
 
 ---
 

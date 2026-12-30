@@ -50,6 +50,22 @@ final class Locale
         return sprintf('Погода на %s %s, %s', self::month($date->format('M')), $date->format('d'), $date->format('Y'));
     }
 
+    /**
+     * Text for a forecast that missed the daily update, '' for a fresh one.
+     */
+    public static function staleNotice(?int $updatedAt, int $now): string
+    {
+        // Cron runs once a day; two more hours cover a late start and a slow run.
+        if ($updatedAt === null || $now - $updatedAt <= 26 * 3600) {
+            return '';
+        }
+        return sprintf(
+            'Прогноз застарів: джерело востаннє оновлено %s, %d дн. тому',
+            date('d.m.Y', $updatedAt),
+            intdiv($now - $updatedAt, 86400)
+        );
+    }
+
     public static function polishDays(bool $small = false): array
     {
         return $small ? self::$polishDaysShort : self::$polishDays;

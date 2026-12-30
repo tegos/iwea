@@ -39,46 +39,44 @@ class OpenWeatherMap implements ISiteHelper
             . "?lat={$lat}&lon={$lon}&appid={$key}&units=metric&cnt=40";
     }
 
-    public function addWeatherData(): void
+    public function addWeatherData(): int
     {
-        try {
-            $response = $this->client->get($this->url);
-            $data     = json_decode($response->getBody()->getContents(), true);
+        $response = $this->client->get($this->url);
+        $data     = json_decode($response->getBody()->getContents(), true);
 
-            if (empty($data['list'])) {
-                return;
-            }
+        if (empty($data['list'])) {
+            throw new \RuntimeException('no forecast in the response');
+        }
 
-            // Group list[] entries by date, tracking min of temp_min and max of temp_max
-            $days = [];
-            foreach ($data['list'] as $entry) {
-                $date   = date('Y-m-d', $entry['dt']);
-                $minT   = $entry['main']['temp_min'];
-                $maxT   = $entry['main']['temp_max'];
+        // Group list[] entries by date, tracking min of temp_min and max of temp_max
+        $days = [];
+        foreach ($data['list'] as $entry) {
+            $date   = date('Y-m-d', $entry['dt']);
+            $minT   = $entry['main']['temp_min'];
+            $maxT   = $entry['main']['temp_max'];
 
-                if (!isset($days[$date])) {
-                    $days[$date] = ['min' => $minT, 'max' => $maxT];
-                } else {
-                    if ($minT < $days[$date]['min']) {
-                        $days[$date]['min'] = $minT;
-                    }
-                    if ($maxT > $days[$date]['max']) {
-                        $days[$date]['max'] = $maxT;
-                    }
+            if (!isset($days[$date])) {
+                $days[$date] = ['min' => $minT, 'max' => $maxT];
+            } else {
+                if ($minT < $days[$date]['min']) {
+                    $days[$date]['min'] = $minT;
+                }
+                if ($maxT > $days[$date]['max']) {
+                    $days[$date]['max'] = $maxT;
                 }
             }
-
-            foreach ($days as $date => $temps) {
-                $this->model->addWeatherRecord([
-                    'site_id'  => $this->siteId,
-                    'city_id'  => $this->cityId,
-                    'date'     => $date,
-                    'min_temp' => $temps['min'],
-                    'max_temp' => $temps['max'],
-                ]);
-            }
-        } catch (\Throwable $e) {
-            error_log('OpenWeatherMap error: ' . $e->getMessage());
         }
+
+        foreach ($days as $date => $temps) {
+            $this->model->addWeatherRecord([
+                'site_id'  => $this->siteId,
+                'city_id'  => $this->cityId,
+                'date'     => $date,
+                'min_temp' => $temps['min'],
+                'max_temp' => $temps['max'],
+            ]);
+        }
+
+        return count($days);
     }
 }

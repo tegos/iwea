@@ -24,6 +24,9 @@
 </div>
 <div class="forecast-table">
     <div class="container">
+        <?php if ($stale !== ''): ?>
+        <div class="alert alert-danger"><?= htmlspecialchars($stale) ?></div>
+        <?php endif; ?>
         <div class="forecast-container">
             <div class="today forecast">
                 <div class="forecast-header">
@@ -46,7 +49,7 @@
                                 </td>
                                 <td>
                                     <div class="num">
-                                        <?php echo $forecasts[0]['max']; ?><sup>o</sup>C<br/>
+                                        <?php echo $forecasts[0]['max'] ?? '–'; ?><sup>o</sup>C<br/>
                                     </div>
                                 </td>
                             </tr>
@@ -56,7 +59,7 @@
                                     <small class="text-small-info no-margin">[мін.]</small>
                                 </td>
                                 <td>
-                                    <small class="cold  `"><?php echo $forecasts[0]['min']; ?><sup>o</sup>C</small>
+                                    <small class="cold  `"><?php echo $forecasts[0]['min'] ?? '–'; ?><sup>o</sup>C</small>
                                 </td>
                             </tr>
                         </table>
@@ -75,8 +78,8 @@
                 </div> <!-- .forecast-header -->
                 <div class="forecast-content">
 
-                    <div class="degree"><?php echo $forecast['max']; ?><sup>o</sup>C</div>
-                    <small><?php echo $forecast['min']; ?><sup>o</sup>C</small>
+                    <div class="degree"><?php echo $forecast['max'] ?? '–'; ?><sup>o</sup>C</div>
+                    <small><?php echo $forecast['min'] ?? '–'; ?><sup>o</sup>C</small>
                 </div>
             </div>
             <?php } ?>

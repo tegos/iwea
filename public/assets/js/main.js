@@ -46,8 +46,8 @@ $(function () {
             var data_diff = [];
             var i;
             for (i = 0; i < series[ids[0]]['data'].length; i++) {
-                var diff = series[ids[0]]['data'][i] - series[ids[1]]['data'][i];
-                var diff_max = series_max[ids[0]]['data'][i] - series_max[ids[1]]['data'][i];
+                var diff = difference(series[ids[0]]['data'][i], series[ids[1]]['data'][i]);
+                var diff_max = difference(series_max[ids[0]]['data'][i], series_max[ids[1]]['data'][i]);
                 data_diff.push(diff);
                 data_diff_max.push(diff_max);
             }

@@ -22,14 +22,14 @@ class Meteoprog implements ISiteHelper
     private int $siteId = 0;
     private int $cityId = 0;
 
-    public function __construct()
+    public function __construct(?Client $client = null, ?Model $model = null)
     {
-        $this->client = new Client([
+        $this->client = $client ?? new Client([
             'timeout'         => 15,
             'allow_redirects' => true,
             'headers'         => ['User-Agent' => 'Mozilla/5.0 (compatible; iWea/2.0)'],
         ]);
-        $this->model = new Model();
+        $this->model = $model ?? new Model();
     }
 
     public function setSiteId(int $id): void
@@ -47,22 +47,32 @@ class Meteoprog implements ISiteHelper
         $this->url = 'https://www.meteoprog.com/ua/weather/' . $city['name_tr'] . '/';
     }
 
-    public function addWeatherData(): void
+    public function addWeatherData(): int
     {
-        try {
-            $html = $this->client->get($this->url)->getBody()->getContents();
+        $html = $this->client->get($this->url)->getBody()->getContents();
+        $this->assertRequestedCity($html);
 
-            foreach (self::parseForecast($html, Locale::today()) as $day) {
-                $this->model->addWeatherRecord([
-                    'site_id'  => $this->siteId,
-                    'city_id'  => $this->cityId,
-                    'date'     => $day['date'],
-                    'min_temp' => $day['min'],
-                    'max_temp' => $day['max'],
-                ]);
-            }
-        } catch (\Throwable $e) {
-            error_log('Meteoprog: ' . $e->getMessage());
+        $days = self::parseForecast($html, Locale::today());
+        foreach ($days as $day) {
+            $this->model->addWeatherRecord([
+                'site_id'  => $this->siteId,
+                'city_id'  => $this->cityId,
+                'date'     => $day['date'],
+                'min_temp' => $day['min'],
+                'max_temp' => $day['max'],
+            ]);
+        }
+
+        return count($days);
+    }
+
+    private function assertRequestedCity(string $html): void
+    {
+        $canonical = (new Crawler($html))->filter('link[rel="canonical"]');
+        $url       = $canonical->count() > 0 ? (string) $canonical->attr('href') : '';
+
+        if ($url !== $this->url) {
+            throw new \RuntimeException("asked for {$this->url}, got the page of another city: {$url}");
         }
     }
 

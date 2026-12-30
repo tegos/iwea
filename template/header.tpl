@@ -12,7 +12,7 @@
     <title><?php echo $title; ?></title>
 
 
-    <link rel="canonical" href="<?php echo $canonical; ?>"/>
+    <link rel="canonical" href="<?= htmlspecialchars($canonical) ?>"/>
     <link rel="icon" href="/assets/images/icons/favicon.ico" sizes="16x16 32x32 48x48" type="image/x-icon"/>
     <link rel="icon" href="/assets/images/icons/iwea.png" sizes="32x32" type="image/png"/>
     <link rel="apple-touch-icon" href="/assets/images/icons/apple-touch-icon.png"/>

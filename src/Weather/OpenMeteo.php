@@ -41,31 +41,29 @@ class OpenMeteo implements ISiteHelper
             . '&forecast_days=7';
     }
 
-    public function addWeatherData(): void
+    public function addWeatherData(): int
     {
-        try {
-            $response = $this->client->get($this->url);
-            $data     = json_decode($response->getBody()->getContents(), true);
+        $response = $this->client->get($this->url);
+        $data     = json_decode($response->getBody()->getContents(), true);
 
-            if (empty($data['daily']['time'])) {
-                return;
-            }
-
-            $times   = $data['daily']['time'];
-            $maxTemps = $data['daily']['temperature_2m_max'];
-            $minTemps = $data['daily']['temperature_2m_min'];
-
-            foreach ($times as $i => $date) {
-                $this->model->addWeatherRecord([
-                    'site_id'  => $this->siteId,
-                    'city_id'  => $this->cityId,
-                    'date'     => $date,
-                    'min_temp' => $minTemps[$i],
-                    'max_temp' => $maxTemps[$i],
-                ]);
-            }
-        } catch (\Throwable $e) {
-            error_log('OpenMeteo error: ' . $e->getMessage());
+        if (empty($data['daily']['time'])) {
+            throw new \RuntimeException('no forecast in the response');
         }
+
+        $times   = $data['daily']['time'];
+        $maxTemps = $data['daily']['temperature_2m_max'];
+        $minTemps = $data['daily']['temperature_2m_min'];
+
+        foreach ($times as $i => $date) {
+            $this->model->addWeatherRecord([
+                'site_id'  => $this->siteId,
+                'city_id'  => $this->cityId,
+                'date'     => $date,
+                'min_temp' => $minTemps[$i],
+                'max_temp' => $maxTemps[$i],
+            ]);
+        }
+
+        return count($times);
     }
 }

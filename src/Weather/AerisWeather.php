@@ -40,32 +40,30 @@ class AerisWeather implements ISiteHelper
             . "?client_id={$clientId}&client_secret={$secret}&filter=day&limit=7";
     }
 
-    public function addWeatherData(): void
+    public function addWeatherData(): int
     {
-        try {
-            $response = $this->client->get($this->url);
-            $data     = json_decode($response->getBody()->getContents(), true);
+        $response = $this->client->get($this->url);
+        $data     = json_decode($response->getBody()->getContents(), true);
 
-            if (empty($data['response'][0]['periods'])) {
-                return;
-            }
-
-            $periods = $data['response'][0]['periods'];
-
-            foreach ($periods as $period) {
-                // dateTimeISO is like "2024-06-12T07:00:00+03:00"
-                $date = date('Y-m-d', strtotime($period['dateTimeISO']));
-
-                $this->model->addWeatherRecord([
-                    'site_id'  => $this->siteId,
-                    'city_id'  => $this->cityId,
-                    'date'     => $date,
-                    'min_temp' => $period['minTempC'],
-                    'max_temp' => $period['maxTempC'],
-                ]);
-            }
-        } catch (\Throwable $e) {
-            error_log('AerisWeather error: ' . $e->getMessage());
+        if (empty($data['response'][0]['periods'])) {
+            throw new \RuntimeException('no forecast in the response');
         }
+
+        $periods = $data['response'][0]['periods'];
+
+        foreach ($periods as $period) {
+            // dateTimeISO is like "2024-06-12T07:00:00+03:00"
+            $date = date('Y-m-d', strtotime($period['dateTimeISO']));
+
+            $this->model->addWeatherRecord([
+                'site_id'  => $this->siteId,
+                'city_id'  => $this->cityId,
+                'date'     => $date,
+                'min_temp' => $period['minTempC'],
+                'max_temp' => $period['maxTempC'],
+            ]);
+        }
+
+        return count($periods);
     }
 }

@@ -85,12 +85,14 @@ CREATE TABLE IF NOT EXISTS `user` (
 
 -- Cities (lat/lon accurate to 4 decimal places)
 -- name_tr: Meteoprog slug | name_sinoptik: Sinoptik UA slug | name_pl/cid_pl: Interia PL
+-- Interia finds the page by cid_pl alone; name_pl must be the name in its canonical URL,
+-- the adapter rejects the page when they differ.
 INSERT INTO `city` (`id`, `name`, `name_iso`, `name_tr`, `name_sinoptik`, `name_pl`, `cid_pl`, `lat`, `lon`) VALUES
   (1, 'Київ',   'Kyiv',    'Kyiv',    'київ',    'kijow',           60664, 50.4501, 30.5234),
-  (2, 'Львів',  'Lviv',    'Lviv',    'львів',   'lwow',            60701, 49.8397, 24.0297),
-  (3, 'Одеса',  'Odesa',   'Odesa',  'одеса',   'odessa',          63090, 46.4825, 30.7233),
-  (4, 'Харків', 'Kharkiv', 'Kharkiv', 'харків',  'charkow',         55837, 49.9935, 36.2304),
-  (5, 'Дніпро', 'Dnipro',  'Dnipropetrovsk', 'дніпро', 'dniepropietrowsk', 51882, 48.4647, 35.0462)
+  (2, 'Львів',  'Lviv',    'Lviv',    'львів',   'lviv',            60701, 49.8397, 24.0297),
+  (3, 'Одеса',  'Odesa',   'Odesa',  'одеса',   'odesa',           67579, 46.4825, 30.7233),
+  (4, 'Харків', 'Kharkiv', 'Kharkiv', 'харків',  'charkow',         59619, 49.9935, 36.2304),
+  (5, 'Дніпро', 'Dnipro',  'Dnipropetrovsk', 'дніпро', 'dniepr', 51893, 48.4647, 35.0462)
 ON DUPLICATE KEY UPDATE
   `name_tr`      = VALUES(`name_tr`),
   `name_sinoptik`= VALUES(`name_sinoptik`),

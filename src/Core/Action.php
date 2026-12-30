@@ -42,6 +42,7 @@ class Action
         $view->forecasts   = $weather['forecasts'];
         $view->now_month   = Locale::month($dateNow->format('M'));
         $view->now_month_d = $dateNow->format('d');
+        $view->stale       = Locale::staleNotice($weather['updated_at'], time());
         $view->site_id     = $this->model->getCookieSiteId();
         $view->sites       = $this->model->getSites();
         $view->canonical   = Config::get('APP_DOMAIN') ?? '/';

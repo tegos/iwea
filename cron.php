@@ -4,6 +4,7 @@ use Dotenv\Dotenv;
 use Iwea\Core\{Model, SyncState};
 use Iwea\Logger\Logger;
 use Iwea\Weather\{
+    ForecastSync,
     OpenWeatherMap,
     AerisWeather,
     WorldWeatherOnline,
@@ -38,32 +39,37 @@ $sourceMap = [
     'Interia'          => Interia::class,
 ];
 
+$synced = [];
+
 SyncState::setRunState('run');
 try {
+    $model->clearCache(); // the cached lists may predate a change of the city or site table
     $cities = $model->getCities();
     $sites  = $model->getSites();
 
-    foreach ($sites as $site) {
-        $siteName = $site['name'];
-        if (!isset($sourceMap[$siteName])) {
-            $logger->i($tag, "Skip unknown site: {$siteName}");
-            continue;
+    foreach ($sites as $i => $site) {
+        if (!isset($sourceMap[$site['name']])) {
+            $logger->i($tag, "Skip unknown site: {$site['name']}");
+            unset($sites[$i]);
         }
+    }
 
-        $logger->i($tag, "Site: {$siteName}");
-        $siteClass = new $sourceMap[$siteName]();
+    $synced = (new ForecastSync($logger))->run($sites, $cities, fn(string $name) => new $sourceMap[$name]());
 
-        foreach ($cities as $city) {
-            $siteClass->buildQuery($city);
-            $siteClass->setSiteId((int)$site['id']);
-            $siteClass->setCityId((int)$city['id']);
-            $siteClass->addWeatherData();
-        }
+    if (!$model->clearCache()) {
+        $logger->e($tag, 'Cannot delete data/cache, pages may show the old forecast for up to 3 hours');
+        error_log('Cannot delete data/cache');
     }
 } catch (\Throwable $e) {
     $logger->e($tag, $e->getMessage());
+    error_log($e->getMessage());
 } finally {
     SyncState::setRunState('');
 }
 
 $logger->i($tag, 'Час виконання: ' . round(microtime(true) - $start, 4) . ' с.');
+
+if ($synced === []) {
+    $logger->e($tag, 'No source gave a forecast');
+    exit(1);
+}

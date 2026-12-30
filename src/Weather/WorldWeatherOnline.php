@@ -39,29 +39,27 @@ class WorldWeatherOnline implements ISiteHelper
             . "?key={$key}&q={$lat},{$lon}&format=json&num_of_days=7&tp=24";
     }
 
-    public function addWeatherData(): void
+    public function addWeatherData(): int
     {
-        try {
-            $response = $this->client->get($this->url);
-            $data     = json_decode($response->getBody()->getContents(), true);
+        $response = $this->client->get($this->url);
+        $data     = json_decode($response->getBody()->getContents(), true);
 
-            if (empty($data['data']['weather'])) {
-                return;
-            }
-
-            $periods = $data['data']['weather'];
-
-            foreach ($periods as $period) {
-                $this->model->addWeatherRecord([
-                    'site_id'  => $this->siteId,
-                    'city_id'  => $this->cityId,
-                    'date'     => $period['date'],
-                    'min_temp' => $period['mintempC'],
-                    'max_temp' => $period['maxtempC'],
-                ]);
-            }
-        } catch (\Throwable $e) {
-            error_log('WorldWeatherOnline error: ' . $e->getMessage());
+        if (empty($data['data']['weather'])) {
+            throw new \RuntimeException('no forecast in the response');
         }
+
+        $periods = $data['data']['weather'];
+
+        foreach ($periods as $period) {
+            $this->model->addWeatherRecord([
+                'site_id'  => $this->siteId,
+                'city_id'  => $this->cityId,
+                'date'     => $period['date'],
+                'min_temp' => $period['mintempC'],
+                'max_temp' => $period['maxtempC'],
+            ]);
+        }
+
+        return count($periods);
     }
 }
