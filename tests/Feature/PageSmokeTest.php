@@ -100,4 +100,12 @@ class PageSmokeTest extends TestCase
         $this->assertSame(200, $res->getStatusCode());
         $this->assertStringContainsString('email', (string) $res->getBody());
     }
+
+    #[Group('feature')]
+    public function testCompareDoesNotEchoTheArgParameter(): void
+    {
+        $body = (string) $this->get('/compare?arg=' . rawurlencode('"><script>alert(1)</script>'))->getBody();
+        $this->assertStringContainsString('rel="canonical"', $body);
+        $this->assertStringNotContainsString('alert(1)', $body);
+    }
 }

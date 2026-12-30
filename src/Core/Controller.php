@@ -11,7 +11,7 @@ class Controller
     public function __construct(string $path = '', mixed $arg = [], bool $return = false)
     {
         $this->method = $path;
-        $this->arg    = count((array)$arg) < 1 ? ($_GET['arg'] ?? []) : $arg;
+        $this->arg    = $arg;
         $this->model  = new Model();
 
         if (strlen($path) > 0) {
