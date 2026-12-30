@@ -7,6 +7,8 @@ use Iwea\Core\Model;
 
 class SinoptikUa implements ISiteHelper
 {
+    private const ATTEMPTS = 3;
+
     private Client $client;
     private Model $model;
     private string $url = '';
@@ -15,7 +17,7 @@ class SinoptikUa implements ISiteHelper
     private int $cityId = 0;
     private int $days = 8;
 
-    public function __construct(?Client $client = null, ?Model $model = null)
+    public function __construct(?Client $client = null, ?Model $model = null, private int $retryPause = 5)
     {
         $this->client = $client ?? new Client([
             'timeout' => 15,
@@ -42,13 +44,7 @@ class SinoptikUa implements ISiteHelper
 
     public function addWeatherData(): int
     {
-        $html = $this->client->get($this->url)->getBody()->getContents();
-
-        if (!preg_match('/<script[^>]*id="preloaded-state"[^>]*>(.*?)<\/script>/s', $html, $m)) {
-            throw new \RuntimeException('preloaded-state script block not found');
-        }
-
-        $data = json_decode($m[1], true);
+        $data = json_decode($this->fetchState(), true);
         if (!isset($data['weather']['data']['forecast']) || !is_array($data['weather']['data']['forecast'])) {
             throw new \RuntimeException('forecast data not found in preloaded-state JSON');
         }
@@ -82,5 +78,25 @@ class SinoptikUa implements ISiteHelper
         }
 
         return $count;
+    }
+
+    /**
+     * About every third answer is a 200 with an empty page: no forecast, no error.
+     * The next request usually gives the full one.
+     *
+     * @return string JSON the page was rendered from
+     */
+    private function fetchState(): string
+    {
+        for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
+            if ($attempt > 1) {
+                sleep($this->retryPause);
+            }
+            $html = $this->client->get($this->url)->getBody()->getContents();
+            if (preg_match('/<script[^>]*id="preloaded-state"[^>]*>(.*?)<\/script>/s', $html, $m)) {
+                return $m[1];
+            }
+        }
+        throw new \RuntimeException('empty page ' . self::ATTEMPTS . ' times in a row');
     }
 }
