@@ -43,6 +43,7 @@ $synced = [];
 
 SyncState::setRunState('run');
 try {
+    $model->clearCache(); // the cached lists may predate a change of the city or site table
     $cities = $model->getCities();
     $sites  = $model->getSites();
 
@@ -54,6 +55,11 @@ try {
     }
 
     $synced = (new ForecastSync($logger))->run($sites, $cities, fn(string $name) => new $sourceMap[$name]());
+
+    if (!$model->clearCache()) {
+        $logger->e($tag, 'Cannot delete data/cache, pages may show the old forecast for up to 3 hours');
+        error_log('Cannot delete data/cache');
+    }
 } catch (\Throwable $e) {
     $logger->e($tag, $e->getMessage());
     error_log($e->getMessage());

@@ -10,15 +10,15 @@ class Model
     private Database $db;
     private FileCache $cache;
 
-    public function __construct()
+    public function __construct(?Database $db = null, ?FileCache $cache = null)
     {
-        $this->db = new Database(
+        $this->db = $db ?? new Database(
             Config::get('DB_HOST'),
             Config::get('DB_NAME'),
             Config::get('DB_USER'),
             Config::get('DB_PASS')
         );
-        $this->cache = new FileCache(3600 * 3);
+        $this->cache = $cache ?? new FileCache(3600 * 3);
     }
 
     private function query(string $sql, array $params = []): array
@@ -29,8 +29,16 @@ class Model
             return $cached;
         }
         $data = $this->db->query($sql, $params);
-        $this->cache->set($key, $data);
+        // An empty answer means cron has not run yet: do not keep it for hours.
+        if ($data !== []) {
+            $this->cache->set($key, $data);
+        }
         return $data;
+    }
+
+    public function clearCache(): bool
+    {
+        return $this->cache->clear();
     }
 
     public function addWeatherRecord(array $data): void
@@ -210,66 +218,24 @@ class Model
 
         $cityName   = $this->getCityName($cityId);
         $sites      = $this->getSites();
-        $categories = [];
-        $dataTemps  = [];
-
-        foreach ($data as $value) {
-            $d = \DateTime::createFromFormat('Y-m-d', $value['date']);
-            $categories[] = $d->format('d.m.Y');
-            $dataTemps[]  = [
-                'date'    => $d->format('d.m'),
-                'min'     => $value['min'],
-                'max'     => $value['max'],
-                'site_id' => $value['site_id'],
-            ];
-        }
-        $categories = array_values(array_unique($categories));
-
-        $forecasts = [];
-        foreach ($categories as $category) {
-            $d   = \DateTime::createFromFormat('d.m.Y', $category);
-            $min = 0; $max = 0; $k = 0;
-            $dm  = $d->format('d.m');
-            foreach ($dataTemps as $v) {
-                if ($v['date'] === $dm) {
-                    $min += $v['min'];
-                    $max += $v['max'];
-                    $k++;
-                }
-            }
-            $forecasts[] = [
-                'day'      => Locale::day((int)$d->format('w')),
-                'day_date' => $dm,
-                'min'      => $k ? round($min / $k) : 0,
-                'max'      => $k ? round($max / $k) : 0,
-            ];
-        }
+        $dates     = $this->forecastDates($startDate, $data);
+        $forecasts = $this->forecastTiles($dates, $this->average($dates, $data, 'min'), $this->average($dates, $data, 'max'));
 
         $series = []; $seriesMax = [];
         foreach ($sites as $site) {
-            $t  = ['name' => $site['name'], 'color' => $site['color'], 'marker' => ['symbol' => 'square'], 'data' => []];
-            $tm = $t;
-            foreach ($data as $v) {
-                if ($v['site_id'] == $site['id']) {
-                    $t['data'][]  = round($v['min']);
-                    $tm['data'][] = round($v['max']);
-                }
-            }
-            $series[]    = $t;
-            $seriesMax[] = $tm;
+            $t    = ['name' => $site['name'], 'color' => $site['color'], 'marker' => ['symbol' => 'square']];
+            $rows = array_filter($data, fn(array $v): bool => $v['site_id'] == $site['id']);
+
+            $series[]    = $t + ['data' => $this->average($dates, $rows, 'min')];
+            $seriesMax[] = $t + ['data' => $this->average($dates, $rows, 'max')];
         }
 
-        $avg    = ['name' => 'Середнє', 'color' => 'rgb(85, 191, 59)', 'marker' => ['symbol' => 'diamond'], 'data' => []];
-        $avgMax = $avg;
-        foreach ($forecasts as $f) {
-            $avg['data'][]    = round($f['min']);
-            $avgMax['data'][] = round($f['max']);
-        }
-        $series[]    = $avg;
-        $seriesMax[] = $avgMax;
+        $avg         = ['name' => 'Середнє', 'color' => 'rgb(85, 191, 59)', 'marker' => ['symbol' => 'diamond']];
+        $series[]    = $avg + ['data' => array_column($forecasts, 'min')];
+        $seriesMax[] = $avg + ['data' => array_column($forecasts, 'max')];
 
         return [
-            'categories' => $categories,
+            'categories' => array_map(fn(\DateTime $d): string => $d->format('d.m.Y'), $dates),
             'city_name'  => $cityName,
             'series'     => $series,
             'series_max' => $seriesMax,
@@ -306,48 +272,70 @@ class Model
             [$cityId, $siteId]
         )[0]['updated_at'] ?? null;
 
-        $categories = [];
-        foreach ($data as $value) {
-            $d = \DateTime::createFromFormat('Y-m-d', $value['date']);
-            $categories[] = $d->format('d.m.Y');
-        }
-        $categories = array_values(array_unique($categories));
+        $dates = $this->forecastDates($startDate, $data);
+        $min   = $this->average($dates, $data, 'min');
+        $max   = $this->average($dates, $data, 'max');
 
         $series = [];
         foreach ($sites as $site) {
             if ($site['id'] != $siteId) {
                 continue;
             }
-            $minS = ['name' => $site['name'] . ' - min', 'color' => $site['color'], 'marker' => ['symbol' => 'square'], 'data' => []];
-            $maxS = ['name' => $site['name'] . ' - max', 'color' => $site['color'], 'marker' => ['symbol' => 'square'], 'data' => []];
-            foreach ($data as $v) {
-                if ($v['site_id'] == $site['id']) {
-                    $minS['data'][] = round($v['min']);
-                    $maxS['data'][] = round($v['max']);
-                }
-            }
-            $series[] = $minS;
-            $series[] = $maxS;
+            $t        = ['color' => $site['color'], 'marker' => ['symbol' => 'square']];
+            $series[] = ['name' => $site['name'] . ' - min'] + $t + ['data' => $min];
+            $series[] = ['name' => $site['name'] . ' - max'] + $t + ['data' => $max];
         }
 
-        $forecasts = [];
-        foreach ($categories as $i => $category) {
-            $d = \DateTime::createFromFormat('d.m.Y', $category);
-            $forecasts[] = [
-                'day'      => Locale::day((int)$d->format('w')),
-                'day_date' => $d->format('d.m'),
-                'min'      => $series[0]['data'][$i] ?? 0,
-                'max'      => $series[1]['data'][$i] ?? 0,
-            ];
-        }
+        $forecasts = $this->forecastTiles($dates, $min, $max);
 
         return [
-            'categories' => $categories,
+            'categories' => array_map(fn(\DateTime $d): string => $d->format('d.m.Y'), $dates),
             'city_name'  => $cityName,
             'series'     => $series,
             'forecasts'  => $forecasts,
             'updated_at' => $updated === null ? null : (int) $updated,
         ];
+    }
+
+    /**
+     * Every day from the start to the last one with data, so a day nobody
+     * forecasts stays on the axis instead of shifting the next ones.
+     *
+     * @return list<\DateTime>
+     */
+    private function forecastDates(\DateTime $start, array $rows): array
+    {
+        $dates = [];
+        if ($rows !== []) {
+            $last = max(array_column($rows, 'date'));
+            for ($d = clone $start; $d->format('Y-m-d') <= $last; $d = (clone $d)->modify('+1 day')) {
+                $dates[] = $d;
+            }
+        }
+        return $dates;
+    }
+
+    /**
+     * @return list<float|null> average of the column per date, null where no row has that date
+     */
+    private function average(array $dates, array $rows, string $column): array
+    {
+        return array_map(function (\DateTime $d) use ($rows, $column): ?float {
+            $date   = $d->format('Y-m-d');
+            $values = array_column(array_filter($rows, fn(array $v): bool => $v['date'] === $date), $column);
+
+            return $values === [] ? null : round(array_sum($values) / count($values));
+        }, $dates);
+    }
+
+    private function forecastTiles(array $dates, array $min, array $max): array
+    {
+        return array_map(fn(\DateTime $d, ?float $lo, ?float $hi): array => [
+            'day'      => Locale::day((int) $d->format('w')),
+            'day_date' => $d->format('d.m'),
+            'min'      => $lo,
+            'max'      => $hi,
+        ], $dates, $min, $max);
     }
 
     public function getSCities(): array

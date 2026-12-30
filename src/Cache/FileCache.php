@@ -7,10 +7,10 @@ class FileCache
     private int $ttl;
     private string $dir;
 
-    public function __construct(int $ttl = 10800)
+    public function __construct(int $ttl = 10800, ?string $dir = null)
     {
         $this->ttl = $ttl;
-        $this->dir = dirname(__DIR__, 2) . '/data/cache/';
+        $this->dir = $dir ?? dirname(__DIR__, 2) . '/data/cache/';
         $this->purgeExpired();
     }
 
@@ -70,6 +70,18 @@ class FileCache
                 }
             }
         }
+    }
+
+    /**
+     * @return bool false when some file could not be deleted
+     */
+    public function clear(): bool
+    {
+        $files = glob($this->dir . 'cache.*') ?: [];
+        // A page request may remove a file first, so check what is left instead of unlink().
+        array_map(fn(string $file): bool => @unlink($file), $files);
+
+        return array_filter($files, 'file_exists') === [];
     }
 
     private function sanitizeKey(string $key): string

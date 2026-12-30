@@ -103,13 +103,20 @@ function buildTableDistance() {
 
 function findDistance(i, j) {
     var n = Math.min(series_max[i]['data'].length, series_max[j]['data'].length);
-    if (n === 0) return '0.000';
     var sum = 0;
+    var days = 0;
     for (var k = 0; k < n; k++) {
-        var diff = series_max[i]['data'][k] - series_max[j]['data'][k];
+        var diff = difference(series_max[i]['data'][k], series_max[j]['data'][k]);
+        if (diff === null) continue;
         sum += Math.pow(diff, 2);
+        days++;
     }
-    return (sum / n).toFixed(3);
+    return days === 0 ? '0.000' : (sum / days).toFixed(3);
+}
+
+// null marks a day the source has no forecast for
+function difference(a, b) {
+    return a === null || b === null ? null : a - b;
 }
 
 function buildTableKoef() {
