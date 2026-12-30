@@ -104,7 +104,7 @@ INSERT INTO `site` (`id`, `name`, `status`, `color`, `image_url`, `url`, `countr
   (3, 'WorldWeatherOnline',0, 'rgb(240, 200, 46)',  '', 'https://www.worldweatheronline.com/','Велика Британія','API',     'Британський API погоди. Вимкнено — тільки платний план.'),
   (4, 'OpenMeteo',         1, 'rgb(46,  200, 100)', '', 'https://open-meteo.com/',            'Австрія',        'API',     'Безкоштовний open-source API. Ключ не потрібен. 7-денний прогноз мін/макс температур за координатами.'),
   (5, 'SinoptikUa',        1, 'rgb(200, 46,  200)', '', 'https://ua.sinoptik.ua/',            'Україна',        'Scraper', 'Украïнський сервіс погоди. Парсинг JSON із вбудованого тегу <script id="preloaded-state"> на сторінці 10-денного прогнозу.'),
-  (6, 'Meteoprog',         1, 'rgb(46,  200, 200)', '', 'https://www.meteoprog.com/',         'Україна',        'Scraper', 'Украïнський/Европейський сервіс. Парсинг вбудованої JS-змінної `var data = [...]` зі сторінки огляду.'),
+  (6, 'Meteoprog',         1, 'rgb(46,  200, 200)', '', 'https://www.meteoprog.com/',         'Україна',        'Scraper', 'Украïнський/Европейський сервіс. Парсинг DOM через Symfony DomCrawler, вкладки днів на сторінці міста.'),
   (7, 'Interia',           1, 'rgb(200, 100, 46)',  '', 'https://pogoda.interia.pl/',         'Польща',         'Scraper', 'Польський сервіс погоди. Парсинг DOM через Symfony DomCrawler, довгостроковий прогноз.')
 ON DUPLICATE KEY UPDATE
   `url`         = VALUES(`url`),
